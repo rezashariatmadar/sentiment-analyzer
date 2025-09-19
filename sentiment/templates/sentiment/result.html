@@ -1,0 +1,219 @@
+{% extends 'sentiment/base.html' %}
+
+{% block title %}Analysis Result - Sentiment Analyzer{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <!-- Result Card -->
+        <div class="card">
+            <div class="card-header bg-{{ analysis.get_sentiment_color }} text-white">
+                <h4 class="card-title mb-0">
+                    {% if analysis.sentiment == 'positive' %}
+                        <i class="bi bi-emoji-smile me-2"></i>Positive Sentiment
+                    {% elif analysis.sentiment == 'negative' %}
+                        <i class="bi bi-emoji-frown me-2"></i>Negative Sentiment
+                    {% elif analysis.sentiment == 'neutral' %}
+                        <i class="bi bi-emoji-neutral me-2"></i>Neutral Sentiment
+                    {% else %}
+                        <i class="bi bi-question-circle me-2"></i>Unknown Sentiment
+                    {% endif %}
+                </h4>
+            </div>
+            <div class="card-body">
+                <!-- Original Text -->
+                <div class="mb-4">
+                    <h6 class="fw-bold">Original Text:</h6>
+                    <div class="p-3 bg-light rounded">
+                        <p class="mb-0">{{ analysis.text|escape }}</p>
+                    </div>
+                </div>
+                
+                <!-- Confidence Score -->
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Confidence Score:</h6>
+                        <span class="badge bg-{{ analysis.get_sentiment_color }} fs-6">
+                            {{ analysis.confidence_percentage }}%
+                        </span>
+                    </div>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill confidence-{{ analysis.get_confidence_level|lower|cut:' ' }}" 
+                             data-width="{{ analysis.confidence_percentage }}"></div>
+                    </div>
+                    <small class="text-muted">Confidence Level: {{ analysis.get_confidence_level }}</small>
+                </div>
+                
+                <!-- Explanation -->
+                {% if analysis.explanation %}
+                <div class="mb-4">
+                    <h6 class="fw-bold">AI Explanation:</h6>
+                    <div class="p-3 border-start border-4 border-info bg-light">
+                        <p class="mb-0">{{ analysis.explanation|escape }}</p>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Key Phrases -->
+                {% if analysis.key_phrases %}
+                <div class="mb-4">
+                    <h6 class="fw-bold">Key Phrases:</h6>
+                    <div>
+                        {% for phrase in analysis.key_phrases %}
+                            <span class="key-phrase-tag">{{ phrase|escape }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Emotions -->
+                {% if analysis.emotions %}
+                <div class="mb-4">
+                    <h6 class="fw-bold">Detected Emotions:</h6>
+                    <div>
+                        {% for emotion in analysis.emotions %}
+                            <span class="emotion-tag">{{ emotion|title|escape }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Metadata -->
+                <div class="row mt-4 pt-4 border-top">
+                    <div class="col-md-6">
+                        <small class="text-muted">
+                            <i class="bi bi-clock me-1"></i>
+                            Analyzed: {{ analysis.created_at|date:"M d, Y H:i" }}
+                        </small>
+                    </div>
+                    <div class="col-md-6 text-md-end">
+                        {% if analysis.processing_time %}
+                        <small class="text-muted">
+                            <i class="bi bi-stopwatch me-1"></i>
+                            Processing time: {{ analysis.processing_time|floatformat:3 }}s
+                        </small>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Actions -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 justify-content-center">
+                    <a href="{% url 'sentiment:analyze' %}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-2"></i>New Analysis
+                    </a>
+                    <a href="{% url 'sentiment:home' %}" class="btn btn-outline-primary">
+                        <i class="bi bi-house me-2"></i>Home
+                    </a>
+                    <a href="{% url 'sentiment:analysis_list' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-list-ul me-2"></i>View History
+                    </a>
+                    <button class="btn btn-outline-info" onclick="shareResult()">
+                        <i class="bi bi-share me-2"></i>Share
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Feedback -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <h6 class="card-title">
+                    <i class="bi bi-star me-2"></i>Rate This Analysis
+                </h6>
+                <p class="text-muted mb-3">Help us improve by rating the accuracy of this analysis.</p>
+                
+                <form id="feedback-form">
+                    {% csrf_token %}
+                    {{ feedback_form.analysis_id }}
+                    
+                    <div class="mb-3">
+                        <div class="btn-group" role="group" aria-label="Rating">
+                            {% for value, label in feedback_form.rating.field.choices %}
+                            <input type="radio" class="btn-check" name="rating" value="{{ value }}" id="rating{{ value }}">
+                            <label class="btn btn-outline-warning" for="rating{{ value }}">
+                                {% for i in "12345"|make_list %}
+                                    {% if forloop.counter <= value %}
+                                        <i class="bi bi-star-fill"></i>
+                                    {% else %}
+                                        <i class="bi bi-star"></i>
+                                    {% endif %}
+                                {% endfor %}
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ feedback_form.comments }}
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-send me-2"></i>Submit Feedback
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function shareResult() {
+    const sentiment = '{{ analysis.sentiment|title|escapejs }}';
+    const confidence = '{{ analysis.confidence_percentage }}';
+    const text = 'I analyzed text sentiment and got {{ analysis.sentiment|escapejs }} with {{ analysis.confidence_percentage }}% confidence using Sentiment Analyzer!';
+    
+    if (navigator.share) {
+        navigator.share({
+            title: 'Sentiment Analysis Result',
+            text: text,
+            url: window.location.href
+        });
+    } else {
+        // Fallback: copy to clipboard
+        navigator.clipboard.writeText(text + ' ' + window.location.href).then(() => {
+            alert('Result copied to clipboard!');
+        });
+    }
+}
+
+document.getElementById('feedback-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    
+    fetch('{% url "sentiment:submit_feedback" %}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': csrftoken
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-success alert-dismissible fade show';
+            alert.innerHTML = `
+                <i class="bi bi-check-circle me-2"></i>
+                ${data.message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            this.parentNode.insertBefore(alert, this);
+            this.style.display = 'none';
+        } else {
+            alert('Error submitting feedback. Please try again.');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error submitting feedback. Please try again.');
+    });
+});
+</script>
+{% endblock %} 

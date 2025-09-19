@@ -1,0 +1,233 @@
+{% extends 'sentiment/base.html' %}
+
+{% block title %}API Test - Sentiment Analyzer{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h4 class="card-title mb-0">
+                    <i class="bi bi-code-square me-2"></i>API Test Interface
+                </h4>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-4">
+                    Test the sentiment analysis API endpoint directly from your browser.
+                </p>
+                
+                <form id="api-test-form">
+                    <div class="mb-3">
+                        <label for="api-text" class="form-label fw-bold">Text to Analyze</label>
+                        <textarea class="form-control" id="api-text" rows="4" 
+                                  placeholder="Enter text to analyze via API..."></textarea>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-info btn-lg" id="test-btn">
+                            <span class="btn-text">
+                                <i class="bi bi-play-circle me-2"></i>Test API
+                            </span>
+                            <span class="loading-spinner">
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                Testing...
+                            </span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- API Response -->
+        <div class="card mt-4" id="response-card" style="display: none;">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-terminal me-2"></i>API Response
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="response-content"></div>
+            </div>
+        </div>
+        
+        <!-- API Documentation -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <h6 class="card-title">
+                    <i class="bi bi-book me-2"></i>API Documentation
+                </h6>
+                
+                <div class="mb-4">
+                    <h6>Endpoint:</h6>
+                    <code class="d-block p-2 bg-light rounded">POST /api/analyze/</code>
+                </div>
+                
+                <div class="mb-4">
+                    <h6>Request Body:</h6>
+                    <pre class="bg-light p-3 rounded"><code>{
+    "text": "Your text to analyze here"
+}</code></pre>
+                </div>
+                
+                <div class="mb-4">
+                    <h6>Response Format:</h6>
+                    <pre class="bg-light p-3 rounded"><code>{
+    "success": true,
+    "data": {
+        "id": 123,
+        "sentiment": "positive",
+        "confidence": 0.85,
+        "confidence_percentage": 85.0,
+        "explanation": "AI explanation...",
+        "key_phrases": ["phrase1", "phrase2"],
+        "emotions": ["joy", "excitement"],
+        "processing_time": 1.234
+    },
+    "meta": {
+        "timestamp": "2025-09-19T12:34:56.789Z",
+        "processing_time": 1.234
+    }
+}</code></pre>
+                </div>
+                
+                <div class="mb-4">
+                    <h6>cURL Example:</h6>
+                    <pre class="bg-light p-3 rounded"><code>curl -X POST http://127.0.0.1:8000/api/analyze/ \
+     -H "Content-Type: application/json" \
+     -d '{"text": "I love this product!"}'</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('api-test-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const textInput = document.getElementById('api-text');
+    const testBtn = document.getElementById('test-btn');
+    const responseCard = document.getElementById('response-card');
+    const responseContent = document.getElementById('response-content');
+    
+    const text = textInput.value.trim();
+    
+    if (!text) {
+        alert('Please enter some text to analyze');
+        return;
+    }
+    
+    // Show loading state
+    testBtn.querySelector('.btn-text').style.display = 'none';
+    testBtn.querySelector('.loading-spinner').style.display = 'inline-block';
+    testBtn.disabled = true;
+    
+    // Make API request
+    fetch('/api/analyze/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            text: text
+        })
+    })
+    .then(response => {
+        return response.json().then(data => ({
+            status: response.status,
+            data: data
+        }));
+    })
+    .then(result => {
+        // Show response
+        responseCard.style.display = 'block';
+        
+        let html = '';
+        
+        if (result.status === 200 && result.data.success) {
+            // Success response
+            const data = result.data.data;
+            html = `
+                <div class="alert alert-success">
+                    <i class="bi bi-check-circle me-2"></i>
+                    <strong>Success!</strong> API responded successfully.
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Analysis Result:</h6>
+                        <div class="sentiment-${data.sentiment} d-inline-block mb-2">
+                            ${data.sentiment.charAt(0).toUpperCase() + data.sentiment.slice(1)}
+                        </div>
+                        <div class="mb-2">
+                            <strong>Confidence:</strong> ${data.confidence_percentage}%
+                        </div>
+                        <div class="mb-2">
+                            <strong>Processing Time:</strong> ${data.processing_time.toFixed(3)}s
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Key Phrases:</h6>
+                        <div class="mb-2">
+                            ${data.key_phrases.map(phrase => 
+                                `<span class="key-phrase-tag">${phrase}</span>`
+                            ).join(' ')}
+                        </div>
+                        <h6>Emotions:</h6>
+                        <div>
+                            ${data.emotions.map(emotion => 
+                                `<span class="emotion-tag">${emotion}</span>`
+                            ).join(' ')}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <h6>Explanation:</h6>
+                    <p class="text-muted">${data.explanation}</p>
+                </div>
+                
+                <hr>
+                
+                <h6>Raw JSON Response:</h6>
+                <pre class="bg-light p-3 rounded"><code>${JSON.stringify(result.data, null, 2)}</code></pre>
+            `;
+        } else {
+            // Error response
+            html = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    <strong>Error ${result.status}:</strong> ${result.data.error || 'Unknown error'}
+                </div>
+                
+                <h6>Raw Response:</h6>
+                <pre class="bg-light p-3 rounded"><code>${JSON.stringify(result.data, null, 2)}</code></pre>
+            `;
+        }
+        
+        responseContent.innerHTML = html;
+        
+        // Scroll to response
+        responseCard.scrollIntoView({ behavior: 'smooth' });
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        responseCard.style.display = 'block';
+        responseContent.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                <strong>Network Error:</strong> ${error.message}
+            </div>
+        `;
+    })
+    .finally(() => {
+        // Reset button state
+        testBtn.querySelector('.btn-text').style.display = 'inline-block';
+        testBtn.querySelector('.loading-spinner').style.display = 'none';
+        testBtn.disabled = false;
+    });
+});
+</script>
+{% endblock %} 

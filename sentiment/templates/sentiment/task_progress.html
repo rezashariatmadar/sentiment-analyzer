@@ -1,0 +1,241 @@
+{% extends 'sentiment/base.html' %}
+
+{% block title %}Task Progress - Sentiment Analyzer{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="card-title mb-0">
+                    <i class="bi bi-clock-history me-2"></i>Task Progress
+                </h4>
+            </div>
+            <div class="card-body">
+                <div id="progress-container">
+                    <!-- Progress bar -->
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span id="progress-status">Initializing task...</span>
+                            <span id="progress-percentage">0%</span>
+                        </div>
+                        <div class="progress" style="height: 20px;">
+                            <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 role="progressbar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Task details -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <strong>Task ID:</strong>
+                            <code id="task-id">{{ task_id }}</code>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Status:</strong>
+                            <span id="task-status" class="badge bg-secondary">PENDING</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Batch processing details -->
+                    <div id="batch-details" class="mt-3" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="text-center">
+                                    <h5 id="completed-count" class="text-success mb-0">0</h5>
+                                    <small class="text-muted">Completed</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="text-center">
+                                    <h5 id="total-count" class="text-primary mb-0">0</h5>
+                                    <small class="text-muted">Total</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="text-center">
+                                    <h5 id="failed-count" class="text-danger mb-0">0</h5>
+                                    <small class="text-muted">Failed</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Results -->
+                    <div id="results-container" class="mt-4" style="display: none;">
+                        <h5>Results:</h5>
+                        <div id="results-content"></div>
+                    </div>
+                    
+                    <!-- Error display -->
+                    <div id="error-container" class="mt-3" style="display: none;">
+                        <div class="alert alert-danger">
+                            <h6>Error occurred:</h6>
+                            <div id="error-message"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Action buttons -->
+                    <div class="mt-4 text-center">
+                        <button id="cancel-task" class="btn btn-outline-danger" style="display: none;">
+                            <i class="bi bi-x-circle me-1"></i>Cancel Task
+                        </button>
+                        <a id="view-results" class="btn btn-primary" style="display: none;">
+                            <i class="bi bi-eye me-1"></i>View Results
+                        </a>
+                        <a href="{% url 'sentiment:home' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-house me-1"></i>Back to Home
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const taskId = '{{ task_id }}';
+    const progressBar = document.getElementById('progress-bar');
+    const progressStatus = document.getElementById('progress-status');
+    const progressPercentage = document.getElementById('progress-percentage');
+    const taskStatus = document.getElementById('task-status');
+    const batchDetails = document.getElementById('batch-details');
+    const completedCount = document.getElementById('completed-count');
+    const totalCount = document.getElementById('total-count');
+    const failedCount = document.getElementById('failed-count');
+    const resultsContainer = document.getElementById('results-container');
+    const resultsContent = document.getElementById('results-content');
+    const errorContainer = document.getElementById('error-container');
+    const errorMessage = document.getElementById('error-message');
+    const viewResultsBtn = document.getElementById('view-results');
+    
+    let pollInterval;
+    
+    function updateProgress(data) {
+        // Update status badge
+        const statusClasses = {
+            'PENDING': 'bg-secondary',
+            'PROGRESS': 'bg-warning',
+            'SUCCESS': 'bg-success',
+            'FAILURE': 'bg-danger',
+            'RETRY': 'bg-info'
+        };
+        
+        taskStatus.className = `badge ${statusClasses[data.status] || 'bg-secondary'}`;
+        taskStatus.textContent = data.status;
+        
+        if (data.status === 'PROGRESS' && data.progress) {
+            const progress = data.progress;
+            const percentage = progress.progress || 0;
+            
+            // Update progress bar
+            progressBar.style.width = percentage + '%';
+            progressPercentage.textContent = percentage + '%';
+            progressStatus.textContent = progress.status || 'Processing...';
+            
+            // Show batch details if available
+            if (progress.total !== undefined) {
+                batchDetails.style.display = 'block';
+                completedCount.textContent = progress.completed || 0;
+                totalCount.textContent = progress.total || 0;
+                failedCount.textContent = progress.failed || 0;
+            }
+        }
+        
+        if (data.status === 'SUCCESS') {
+            progressBar.style.width = '100%';
+            progressPercentage.textContent = '100%';
+            progressStatus.textContent = 'Task completed successfully!';
+            progressBar.className = 'progress-bar bg-success';
+            
+            // Show results
+            if (data.result) {
+                displayResults(data.result);
+            }
+            
+            clearInterval(pollInterval);
+        }
+        
+        if (data.status === 'FAILURE') {
+            progressBar.className = 'progress-bar bg-danger';
+            progressStatus.textContent = 'Task failed';
+            
+            if (data.error) {
+                errorContainer.style.display = 'block';
+                errorMessage.textContent = data.error;
+            }
+            
+            clearInterval(pollInterval);
+        }
+    }
+    
+    function displayResults(result) {
+        resultsContainer.style.display = 'block';
+        
+        if (result.analysis_id) {
+            // Single analysis result
+            resultsContent.innerHTML = `
+                <div class="alert alert-success">
+                    <h6>Analysis Complete!</h6>
+                    <p><strong>Sentiment:</strong> <span class="sentiment-${result.sentiment}">${result.sentiment.charAt(0).toUpperCase() + result.sentiment.slice(1)}</span></p>
+                    <p><strong>Confidence:</strong> ${(result.confidence * 100).toFixed(1)}%</p>
+                </div>
+            `;
+            
+            viewResultsBtn.href = `/result/${result.analysis_id}/`;
+            viewResultsBtn.style.display = 'inline-block';
+        } else if (result.session_id) {
+            // Batch analysis result
+            resultsContent.innerHTML = `
+                <div class="alert alert-info">
+                    <h6>Batch Analysis Complete!</h6>
+                    <p><strong>Success Rate:</strong> ${result.success_rate?.toFixed(1) || 0}%</p>
+                    <p><strong>Completed:</strong> ${result.completed} / ${result.total}</p>
+                    ${result.failed > 0 ? `<p><strong>Failed:</strong> ${result.failed}</p>` : ''}
+                </div>
+            `;
+            
+            viewResultsBtn.href = `/session/${result.session_id}/`;
+            viewResultsBtn.style.display = 'inline-block';
+        }
+    }
+    
+    function pollTaskStatus() {
+        fetch(`/api/task-status/${taskId}/`)
+            .then(response => response.json())
+            .then(data => updateProgress(data))
+            .catch(error => {
+                console.error('Error polling task status:', error);
+                progressStatus.textContent = 'Error checking task status';
+            });
+    }
+    
+    // Start polling
+    pollInterval = setInterval(pollTaskStatus, 1000);
+    
+    // Initial poll
+    pollTaskStatus();
+    
+    // Auto-redirect on success after 3 seconds
+    function checkForAutoRedirect() {
+        if (viewResultsBtn.style.display !== 'none') {
+            setTimeout(() => {
+                if (confirm('Analysis complete! Would you like to view the results?')) {
+                    window.location.href = viewResultsBtn.href;
+                }
+            }, 3000);
+        }
+    }
+    
+    setInterval(checkForAutoRedirect, 5000);
+});
+</script>
+
+<style>
+.sentiment-positive { color: #28a745; font-weight: bold; }
+.sentiment-negative { color: #dc3545; font-weight: bold; }
+.sentiment-neutral { color: #6c757d; font-weight: bold; }
+.sentiment-unknown { color: #ffc107; font-weight: bold; }
+</style>
+{% endblock %} 

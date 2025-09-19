@@ -1,0 +1,169 @@
+{% extends 'sentiment/base.html' %}
+
+{% block title %}Session {{ session.session_id }} - Sentiment Analyzer{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Session Header -->
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h4 class="card-title mb-0">
+                    <i class="bi bi-collection me-2"></i>
+                    Analysis Session: {{ session.title|default:"Untitled" }}
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        {% if session.description %}
+                            <p class="mb-2"><strong>Description:</strong> {{ session.description }}</p>
+                        {% endif %}
+                        <p class="mb-2"><strong>Session ID:</strong> <code>{{ session.session_id }}</code></p>
+                        <p class="mb-0"><strong>Created:</strong> {{ session.created_at|date:"M d, Y H:i" }}</p>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-md-end">
+                            <h5 class="text-primary">{{ session.analysis_count }} Analyses</h5>
+                            {% if avg_confidence %}
+                                <p class="mb-0">
+                                    <small class="text-muted">Avg. Confidence: {{ avg_confidence|floatformat:1 }}%</small>
+                                </p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sentiment Summary -->
+        {% if sentiment_summary %}
+        <div class="card mb-4">
+            <div class="card-body">
+                <h6 class="card-title">
+                    <i class="bi bi-pie-chart me-2"></i>Sentiment Summary
+                </h6>
+                <div class="row text-center">
+                    {% for sentiment, count in sentiment_summary.items %}
+                    <div class="col-md-3 col-6 mb-2">
+                        <div class="p-3 rounded bg-{{ sentiment }}-subtle">
+                            <h4 class="mb-1 text-{{ sentiment }}">{{ count }}</h4>
+                            <small class="text-muted">{{ sentiment|title }}</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Analysis Results -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-list-ul me-2"></i>Analysis Results
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if analyses %}
+                    <div class="row">
+                        {% for analysis in analyses %}
+                        <div class="col-lg-6 mb-4">
+                            <div class="card h-100 border-start border-4 border-{{ analysis.get_sentiment_color }}">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start mb-3">
+                                        <span class="sentiment-{{ analysis.sentiment }}">
+                                            {% if analysis.sentiment == 'positive' %}
+                                                <i class="bi bi-emoji-smile me-1"></i>
+                                            {% elif analysis.sentiment == 'negative' %}
+                                                <i class="bi bi-emoji-frown me-1"></i>
+                                            {% elif analysis.sentiment == 'neutral' %}
+                                                <i class="bi bi-emoji-neutral me-1"></i>
+                                            {% else %}
+                                                <i class="bi bi-question-circle me-1"></i>
+                                            {% endif %}
+                                            {{ analysis.sentiment|title }}
+                                        </span>
+                                        <span class="badge bg-{{ analysis.get_sentiment_color }}">
+                                            {{ analysis.confidence_percentage }}%
+                                        </span>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <h6 class="fw-bold mb-2">Text:</h6>
+                                        <p class="text-muted">{{ analysis.text|escape }}</p>
+                                    </div>
+                                    
+                                    {% if analysis.explanation %}
+                                    <div class="mb-3">
+                                        <h6 class="fw-bold mb-2">Explanation:</h6>
+                                        <p class="small text-muted">{{ analysis.explanation|escape }}</p>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <!-- Key Phrases -->
+                                    {% if analysis.key_phrases %}
+                                    <div class="mb-3">
+                                        <h6 class="fw-bold mb-2">Key Phrases:</h6>
+                                        <div>
+                                                                                    {% for phrase in analysis.key_phrases %}
+                                            <span class="key-phrase-tag">{{ phrase|escape }}</span>
+                                        {% endfor %}
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <!-- Emotions -->
+                                    {% if analysis.emotions %}
+                                    <div class="mb-3">
+                                        <h6 class="fw-bold mb-2">Emotions:</h6>
+                                        <div>
+                                                                                    {% for emotion in analysis.emotions %}
+                                            <span class="emotion-tag">{{ emotion|title|escape }}</span>
+                                        {% endfor %}
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <div class="mt-auto">
+                                        <a href="{% url 'sentiment:result' analysis.id %}" class="btn btn-sm btn-primary">
+                                            <i class="bi bi-eye me-1"></i>View Details
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-inbox display-1 text-muted mb-3"></i>
+                        <h5 class="text-muted">No analyses in this session</h5>
+                        <p class="text-muted">This session appears to be empty.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 justify-content-center">
+                    <a href="{% url 'sentiment:batch_analyze' %}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-2"></i>New Batch Analysis
+                    </a>
+                    <a href="{% url 'sentiment:analyze' %}" class="btn btn-outline-primary">
+                        <i class="bi bi-chat-text me-2"></i>Single Analysis
+                    </a>
+                    <a href="{% url 'sentiment:analysis_list' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-list-ul me-2"></i>View All Analyses
+                    </a>
+                    <a href="{% url 'sentiment:home' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-house me-2"></i>Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

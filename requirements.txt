@@ -1,0 +1,17 @@
+Django==4.2.7
+requests==2.31.0
+python-dotenv==1.0.0
+whitenoise==6.6.0
+
+# Performance optimizations
+django-redis==5.4.0
+redis==5.0.1
+
+# Asynchronous task processing
+celery==5.3.4
+kombu==5.3.4
+billiard==4.2.0
+vine==5.1.0
+django-celery-beat==2.5.0
+django-celery-results==2.5.1
+flower==2.0.1 
